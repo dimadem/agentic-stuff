@@ -19,7 +19,7 @@ HW encoders trade quality-per-bit for speed and ignore `-crf`. SW when size matt
 | HEVC tag | `-tag:v hvc1` — Apple players reject `hev1` |
 | Audio | `aac_at`, `alac_at`, `pcm_alaw_at`, `pcm_mulaw_at`, `ilbc_at` (AudioToolbox) |
 | Decode | `-hwaccel videotoolbox` |
-| Metal filters (8.0+) | `scale_vt`, `yadif_videotoolbox`, `transpose_vt` |
+| Metal filters (new builds; check `ffmpeg -filters`) | `scale_vt`, `yadif_videotoolbox`, `transpose_vt` |
 
 ```sh
 ffmpeg -i in.mp4 -c:v hevc_videotoolbox -q:v 70 -tag:v hvc1 -c:a copy out.mp4

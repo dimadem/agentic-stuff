@@ -8,6 +8,10 @@ shfmt = "3.14.1"
 description = "Check the format of Markdown, shell code blocks and shell scripts"
 run = ["rumdl check .", "shfmt -i 2 -ci -bn -d ."]
 
+[tasks.test]
+description = "Run the script tests (needs ffmpeg and python3)"
+run = "python3 -m unittest discover -s media/tests -v"
+
 [tasks.fix]
 description = "Format Markdown, shell code blocks and shell scripts"
 run = ["rumdl fmt .", "shfmt -i 2 -ci -bn -w ."]

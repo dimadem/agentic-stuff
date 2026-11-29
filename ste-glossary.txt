@@ -10,3 +10,5 @@ host, target, port, scan, probe, packet, interface, proxy, decoy, firewall, trac
 tunnel, token, cluster, label, login, URL, access control entry, header, traffic
 # Technical verbs
 run, install, update, open, close, delete, save, press, type, enter, load, scan, host, connect, refactor
+# Media nouns
+true peak, tone mapping, loudness, waveform, keyframe, frame, codec, encoder, filter, stream, container, subtitle, transition, overlay, timeline, clip, render, preview

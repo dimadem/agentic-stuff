@@ -43,11 +43,13 @@ The skill has the main rules in short form, not the STE dictionary. Request the 
 
 ### media
 
-For using these skills install: `brew install ffmpeg` (ffmpeg-cli), `brew install yt-dlp` (yt-dlp-cli)
+For using these skills install: `brew install ffmpeg` (ffmpeg-cli, video-edit, media-analyze; the last two also need `python3`), `brew install yt-dlp` (yt-dlp-cli)
 
 | Skill | Description |
 |-------|-------------|
 | `ffmpeg-cli` | Transcode, compress, trim, concat, mux, filter, or extract audio/video with ffmpeg |
+| `video-edit` | Edit video or audio from a JSON edit file: cut, join, speed, crop, transitions, music with ducking, logos, titles, subtitles; one ffmpeg render with preview, frame and verify |
+| `media-analyze` | Measure media as JSON: streams, loudness, silence, black/frozen parts, scenes, keyframes, PSNR/SSIM/VMAF, contact sheets, waveforms; silence cuts for `video-edit` |
 | `yt-dlp-cli` | Download video/audio, subtitles, and playlists from URLs with yt-dlp |
 
 ### network

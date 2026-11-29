@@ -1,6 +1,6 @@
 # ffmpeg recipes
 
-Verified on ffmpeg 8.1.2. Agent-default prefix (`-hide_banner -nostdin -y -loglevel warning -stats`) omitted below — add it to every non-interactive run.
+Agent-default prefix (`-hide_banner -nostdin -y -loglevel warning -stats`) omitted below — add it to every non-interactive run.
 
 ## Remux & stream surgery
 
@@ -42,8 +42,8 @@ ffmpeg -i a.mp4 -i b.mp4 -filter_complex \
 ```sh
 ffmpeg -i in.mp4 -vf scale=-2:720 -c:v libx264 -crf 23 -c:a copy 720p.mp4 # height 720, even width
 ffmpeg -i in.mp4 -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:-1:-1" \
-  -c:v libx264 -crf 23 letterbox.mp4                                # fit into exact frame
-ffmpeg -i in.mp4 -vf crop=w:h:x:y -c:v libx264 -crf 23 -an crop.mp4 # origin top-left
+  -c:v libx264 -crf 23 letterbox.mp4                                      # fit into exact frame
+ffmpeg -i in.mp4 -vf crop=w:h:x:y -c:v libx264 -crf 23 -c:a copy crop.mp4 # origin top-left
 ```
 
 ## Compress

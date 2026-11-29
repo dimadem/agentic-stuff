@@ -3,7 +3,7 @@ name: ffmpeg-cli
 description: Run ffmpeg/ffprobe from the shell to transcode, compress, resize, trim, concat, mux, filter, extract audio, grab frames, or build GIFs. Use whenever the user asks to invoke "ffmpeg" or to convert/cut/concat/resize/compress/extract/mux media.
 ---
 
-Binary: `which ffmpeg` — `/opt/homebrew/bin/ffmpeg` (macOS), `/usr/bin/ffmpeg` (Linux); install `brew install ffmpeg` / `apt install ffmpeg`. Version: `ffmpeg -version`, HW filters need 8.0+. Companion: `ffprobe`. Capabilities follow build flags, not the OS — Homebrew's build has no libass, so `subtitles`/`ass` burn-in filters are absent. Verify with `ffmpeg -encoders` / `-filters` / `-hwaccels`.
+Binary: `which ffmpeg` — `/opt/homebrew/bin/ffmpeg` (macOS), `/usr/bin/ffmpeg` (Linux); install `brew install ffmpeg` / `apt install ffmpeg`. Version: `ffmpeg -version`. Companion: `ffprobe`. Capabilities follow build flags, not the OS — Homebrew's build has no libass, so `subtitles`/`ass` burn-in filters are absent. Verify with `ffmpeg -encoders` / `-filters` / `-hwaccels`.
 
 # Mental model
 
@@ -12,7 +12,7 @@ inputs → -map → filters (-vf / -af / -filter_complex) → codecs (-c:v / -c:
 ```
 
 - Flags before `-i` bind to that input; flags before the output filename bind to the output.
-- `-ss` before `-i` = fast seek, frame-inexact on re-encode. After `-i` = exact, decodes from start.
+- `-ss` before `-i` = fast input seek: exact on re-encode, keyframe-snapped with `-c copy`. After `-i` = exact, decodes and discards everything before the point.
 - `-c copy` rejects filters and pixel-format changes. Any `-vf` / `-af` forces a re-encode.
 - No `-map` = one best stream per type; extra audio tracks, subtitles, attachments are dropped silently. `-map 0` keeps everything.
 - Container change alone is not a remux: `-i in.mp4 out.mkv` re-encodes into muxer defaults (h264 → libx264, aac → ac3). Remux = `-c copy`.
@@ -74,6 +74,8 @@ Delivery:
 
 # Recipes
 
+- Multi-clip edits (cut, join, music, titles, transitions) from a JSON edit file: `video-edit` skill.
+- Measurements (loudness, silence, scenes, black/frozen parts, PSNR/SSIM, contact sheets): `media-analyze` skill.
 - `references/recipes.md` — remux, trim, concat, resize, compress, audio, loudnorm, frames, GIF, subtitles, speed, verification.
 - `references/platforms.md` — HW encoder/decoder names and quality flags per OS.
 
