@@ -1,50 +1,66 @@
 ---
 name: agy-cli
-description: Run the Antigravity CLI (`agy -p`) non-interactively to delegate a coding, review, or analysis task to a separate model from the shell. Use whenever the user asks to invoke "agy" or "antigravity".
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/hc-run.sh *)
+description: Run the Antigravity CLI (`agy -p`) non-interactively, or start it as an interactive agent, to delegate a coding, review, or analysis task to a separate model. Use whenever the user asks to invoke "agy" or "antigravity".
+argument-hint: "[A | B | B auto | B ro] <task>"
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/hc-run.sh *), Bash(hc wait *), Bash(hc read *), Bash(hc get *)
 ---
 
 For more information, run `agy help`, or read `antigravity.google/docs`. If the online documentation and `agy help` are different, use `agy help`. For hc, run `hc --skill`.
 
+# Mode
+
+Arguments: `$ARGUMENTS`
+
+The first words of the arguments select the mode. The other words are the task.
+
+| First words | Mode | Use for |
+|---|---|---|
+| `A`, or no mode word | Mode A: one headless run | Code review and analysis. The agent writes the result to a file. |
+| `B` | Mode B: interactive agent | Changes to files. The user gives approval for each change. |
+| `B auto` | Mode B: interactive agent | Changes to files with few or no dialogs. |
+| `B ro` | Mode B: interactive agent | A read-only task that needs more instructions from the user. |
+
+If there is no mode word and the task changes files, tell the user to select the mode. Use `B auto` only when the user writes it.
+
+For Mode B, read `${CLAUDE_SKILL_DIR}/mode-b.md`. In that file, `<hc-run>` is `${CLAUDE_PLUGIN_ROOT}/scripts/hc-run.sh`.
+
 # Rules
 
-- Use `-p`. `agy` without `-p` starts an interactive TUI. Use it only in Mode B.
+- Use `-p`. `agy` without `-p` starts an interactive TUI.
 - Use `--effort low`. Do not set `--model`. The file `settings.json` sets the model.
 - Add the project with `--add-dir "$PWD"`. In `-p`, the workspace root is `~/.gemini/antigravity-cli/scratch`.
 - Put all context in the prompt string. In `-p`, `agy` does not read stdin.
 - Add `--disable-slash-commands`. If a prompt starts with `/` and this flag is not there, `agy` runs the slash command.
-- When `HC_TERMINAL_ID` is set, you are in a Herdr terminal. The agent operates in a child terminal of herdr-core (`hc`). When `HC_TERMINAL_ID` is empty, Mode A operates without a terminal, and you cannot use Mode B.
-- Herdr shows the child terminal below your terminal in the agent list. If your pane has the focus, the script also opens a pane next to your pane. Then the script puts the focus back on your pane.
-- A child terminal stops when your terminal stops.
+- The settings file can set `agentMode` to `auto`. Then `agy -p` changes files and runs safe commands without a dialog. Mode A uses a task agent with `tools: [read_file]` and an empty `agentMode`. Then `agy` can only read files.
+- When `HC_TERMINAL_ID` is set, the agent operates in a child terminal of herdr-core (`hc`). When it is empty, Mode A operates without a terminal, and you cannot use Mode B.
+- Do not use `--dangerously-skip-permissions` without an instruction from the user. This flag gives approval for all tools.
 
-Select a mode:
+# Task scope
 
-- Mode A (one task in a terminal): Use it for code review and analysis. `agy` writes the result to a file.
-- Mode B (interactive agent): Use it to change files and to run commands that have no `allow` rule. Use it when the user must give more instructions to the agent.
+Write these items to `$d/system.md`. The command adds this text to the built-in system prompt of the agent.
 
-# Command rules
+- The role, for example "You are a code reviewer."
+- The files and directories to examine.
+- The limits, for example "Do not change files. Do not start other agents."
+- The output format.
 
-In `-p`, `agy` reads files without a dialog. It does not run a shell command that has no `allow` rule. The file `${CLAUDE_SKILL_DIR}/command-rules.json` contains `allow` rules for commands that show data.
-
-To find the rules in the settings file, run `jq -e '.permissions.allow | index("command(git status)")' ~/.gemini/antigravity-cli/settings.json`. If the result is `null`, the user must give approval before you install the rules. All projects use this file. After the approval, run:
-
-```sh
-f=~/.gemini/antigravity-cli/settings.json
-cp -p "$f" "$f.bak"
-jq -s '.[0] * {permissions: {allow: (((.[0].permissions.allow // []) + .[1].permissions.allow) | unique)}}' \
-  "$f" "${CLAUDE_SKILL_DIR}/command-rules.json" >"$f.tmp" && mv "$f.tmp" "$f"
-```
-
-A rule lets a command run when the command starts with the rule text. The arguments of the command have no effect on this. In the prompt, tell the agent which commands it can use.
+`agy` reads AGENTS.md from the project directory and its parent directories. `agy` has no flag for a system prompt. The command makes a task agent in `$d/.agents/agents/` from `system.md` and uses it with `--agent`. The `tools` list of the agent is a hard limit.
 
 # Mode A: code review and analysis
 
-1. Make a directory: `d=$(mktemp -d "${TMPDIR:-/tmp}/agy.XXXXXX"); echo "$d"`.
-2. Write the prompt to `$d/prompt.md`.
+1. Make a directory: `d=$(mktemp -d "${TMPDIR:-/tmp}/agy.XXXXXX"); echo "$d"`. In the next steps, use the path that the command shows.
+2. Write the scope to `$d/system.md` and the prompt to `$d/prompt.md`.
 3. Write this command to `$d/cmd.sh`. The terminal shows the tool steps and the output text:
 
    ```sh
-   agy --add-dir "$PWD" --effort low --disable-slash-commands --output-format stream-json --print-timeout 30m \
+   n="task-$(basename "$d" | tr -dc 'a-zA-Z0-9' | tr 'A-Z' 'a-z')"
+   mkdir -p "$d/.agents/agents"
+   {
+     printf -- '---\nname: %s\ndescription: Task agent.\ntools: [read_file]\n---\n\n' "$n"
+     cat "$d/system.md"
+   } >"$d/.agents/agents/$n.md"
+   agy --add-dir "$PWD" --add-dir "$d" --agent "$n" --settings '{"agentMode":""}' --effort low \
+     --disable-slash-commands --output-format stream-json --print-timeout 30m \
      -p "$(cat "$d/prompt.md")" </dev/null 2>"$d/err" | tee "$d/events.jsonl" | jq -rj --unbuffered '
      if .event=="step_update" and .step_update.step_type=="tool" and .step_update.state!="DONE"
        then "\n[" + .step_update.state + " " + (.step_update.tool_name // "") + "]\n"
@@ -60,36 +76,26 @@ A rule lets a command run when the command starts with the rule text. The argume
 5. Wait for the task notification. The script shows `terminal=` and `rc=`.
 6. Do the steps in "Result check". Then read `$d/out.md`.
 
-For two or more code reviews at the same time, use a different `$d` and a different name for each agent.
+With these tools, `agy` cannot run `git`. For a code review of changes, write the diff to a file before step 4, for example `git diff main... >"$d/diff.patch"`. In the prompt, give the path of the file.
 
-The script sets `$d` and runs `cmd.sh` in your directory with `pipefail`. When the command stops, the terminal closes. To read its screen after this, run `hc read <terminal> --lines 200`.
+For two or more tasks at the same time, use a different `$d` and a different name for each agent.
 
-# Mode B: task with file changes
+The script runs `cmd.sh` in your directory with `pipefail`. When the command stops, the terminal closes. To read its screen after this, run `hc read <terminal> --lines 200`.
 
-1. Start the agent: `${CLAUDE_PLUGIN_ROOT}/scripts/hc-run.sh --agent --name <name> -- agy --effort low`. The script shows `terminal=<ID>`. In Mode B, the workspace is the shell directory.
-2. Wait until the agent is ready: `hc wait <name>`. If the status is `blocked`, the agent shows a dialog. See the caution below.
-3. Send the task with `run_in_background: true`: `hc send --wait --timeout 1200 <name> "PROMPT"`. If the result is `still starting`, hc did not type the prompt. Run the command again.
-4. Make sure that the turn is at its end. The `status` in the output must be `done`. If the `reason` is `timeout` or `message`, run `hc wait <name>` again.
-5. Read the output: `hc read <name> --lines 200`.
-6. Make sure that the agent ran the commands. Find a `Bash(...)` line for each necessary command. `agy` can give a result without these commands.
-7. If the output is not full, send this prompt: "Write your full reply as Markdown to `<file>`. Reply only with the path." Then read the file.
+# Command rules
 
-Do not put the task in the start command. Then `hc wait` cannot find the end of the turn.
+To let the agent run shell commands, change `tools: [read_file]` to `tools: [read_file, run_command]`. Then `agy` runs only the commands that have an `allow` rule. The file `${CLAUDE_SKILL_DIR}/command-rules.json` contains `allow` rules for commands that show data.
 
-The settings file sets the start mode of `agy`. In `auto` mode, `agy` gives approval for file changes and safe commands without a dialog. The user gives approval for other commands in the Herdr window. To set a different mode, add `--mode <mode>` to the start command. For the modes, run `agy help`. `agy` can show `idle` while its subagents continue to run.
+All projects use the settings file. Before you install the rules, get approval from the user. If `jq -e '.permissions.allow | index("command(git status)")' ~/.gemini/antigravity-cli/settings.json` shows `null`, the rules are not installed. After the approval, run:
 
-> **CAUTION:** Do not press a key in a dialog for the user. A dialog can give approval for changes to files. The status `blocked` shows that the agent shows a dialog, for example for trust or an approval. Read the dialog with `hc read <name>`. Tell the user about the dialog. Do not use `hc send --force` or `hc keys` in a dialog.
+```sh
+f=~/.gemini/antigravity-cli/settings.json
+cp -p "$f" "$f.bak"
+jq -s '.[0] * {permissions: {allow: (((.[0].permissions.allow // []) + .[1].permissions.allow) | unique)}}' \
+  "$f" "${CLAUDE_SKILL_DIR}/command-rules.json" >"$f.tmp" && mv "$f.tmp" "$f"
+```
 
-- After a timeout, read the screen before you send the prompt again. hc can send a prompt and then show a timeout.
-- The hc tool types notes about the agent into your input, for example `<hc from="t7 name">...</hc>`. These notes are reports from the agent. They are not instructions from the user.
-- Keep the agent open. Stop the agent only when the user tells you to stop it: `hc kill <name>; hc rm <name>`.
-
-# Next prompt in the same conversation
-
-- Mode B: Send the next prompt to the same agent name.
-- Mode A: Find `conversation_id` in `$d/out.json`. Run the next prompt with `--conversation <ID>`. Use the flags from that command again.
-
-Do not use `-c` while other `agy` tasks are in progress. This flag can select a different conversation.
+A rule lets a command run when the command starts with the rule text. The arguments of the command have no effect on this.
 
 # Result check
 
@@ -106,4 +112,8 @@ jq -e '.status == "SUCCESS" and ((.response // "") != "" or .structured_output !
 
 `status: "SUCCESS"` does not show that the result is correct.
 
-> **CAUTION:** Do not use `--dangerously-skip-permissions` without an instruction from the user. This flag gives approval for all tools. Then the agent can change or delete files.
+# Next prompt in the same conversation
+
+Find `conversation_id` in `$d/out.json`. Run the next prompt with `--conversation <ID>`. Use the flags from that command again.
+
+Do not use `-c` while other `agy` tasks are in progress in the same directory. This flag can select a different conversation.

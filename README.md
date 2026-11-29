@@ -4,15 +4,34 @@
 
 ### subagents
 
-For using these skills install: `brew install --cask codex` (codex-cli), Antigravity CLI (agy-cli), Pi (pi-cli)
+For using these skills install: `brew install --cask codex` (codex-cli), Antigravity CLI (agy-cli), Pi (pi-cli), Grok Build CLI (grok-cli)
 
 | Skill | Description |
 |-------|-------------|
 | `codex-cli` | Run Codex CLI non-interactively to delegate coding, review, or analysis tasks |
 | `agy-cli` | Run Antigravity CLI non-interactively to delegate coding, review, or analysis tasks |
 | `pi-cli` | Run Pi coding agent CLI non-interactively to delegate coding, review, or analysis tasks |
+| `grok-cli` | Run Grok Build CLI non-interactively to delegate coding, review, or analysis tasks |
 
 Inside the [Herdr](https://herdr.dev) desktop app (`HC_TERMINAL_ID` is set), the skills run the delegated agent in a herdr-core (`hc`) child terminal: a one-shot run that writes its result to a file (`scripts/hc-run.sh`), or an interactive agent you can watch and approve. Herdr lists the child under your terminal and, when your pane has the focus, opens it in a pane next to yours. `agy-cli/command-rules.json` holds allow rules for usual inspection commands; the skill installs them into `~/.gemini/antigravity-cli/settings.json` only after you agree.
+
+Start a skill with a mode prefix:
+
+```text
+/grok-cli review this branch for bugs     # no prefix = A
+/codex-cli B add tests for calc.py
+/pi-cli B auto rename the config module
+/agy-cli B ro explain how auth works
+```
+
+| Prefix | Mode |
+|--------|------|
+| `A` or none | One headless run, read-only; the result goes to a file. For code review and analysis. |
+| `B` | Interactive agent; you approve each edit and command in the Herdr window. |
+| `B auto` | Interactive agent that edits files and runs commands with few or no dialogs. Used only when you type it. |
+| `B ro` | Interactive agent that only reads files, for tasks with follow-up questions. |
+
+Without a prefix, a task that changes files makes Claude ask for the mode. In Mode A, Claude writes a task scope (role, files, limits, output format) that is added to the agent's system prompt; the agent also reads the project's `AGENTS.md` / `CLAUDE.md`. Mode B steps live in each skill's `mode-b.md`, read only when needed. `scripts/pi-approve-gate.ts` adds approval dialogs to Pi for `B`.
 
 ### writing
 
